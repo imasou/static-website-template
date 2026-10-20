@@ -13,8 +13,8 @@ and no third-party requests.
 - On phones and narrow windows both lists become slim rows pinned under the top bar, so they stay
   reachable while you scroll; swipe a row sideways to see the rest, and the row follows your reading.
   They slide up out of the way while you scroll down and slide back as soon as you scroll up
-- PDF preview for a resume or any other document: the browser's viewer on desktop, page images on
-  phones (rendered at build time)
+- PDF preview for a resume or any other document: page images rendered at build time as small,
+  responsive WebP files (or, optionally, the browser's own viewer on desktop)
 - Optional Atom feed button (point it at another site's feed, or build one from a page)
 - Soft fade between pages, honouring the visitor's "reduce motion" setting
 - Works without JavaScript (the toggle, highlights and fades are progressive enhancements) and
@@ -62,7 +62,7 @@ Everything lives in `site.toml`. Anything you leave out keeps its default.
 | `feed_url` | where the `feed` button points, e.g. another site's feed. Empty hides it |
 | `feed_page` | build a local `atom.xml` from this page in `content/` (see "Feed") |
 | `inline_css` | copy `style.css` into every page (fewer requests, no unstyled flash) |
-| `pdf_preview` | `"viewer"` (browser's PDF viewer on desktop, page images on narrow screens) or `"images"` (page images everywhere, embedded in the HTML) |
+| `pdf_preview` | `"images"` (page images everywhere: WebP files in several sizes, lazy-loaded) or `"viewer"` (browser's PDF viewer on desktop, page images on narrow screens). The embedded viewer is a plugin, which stops browsers from using their back/forward cache, so `"images"` is the default |
 | `preload_fonts` | font files in `static/fonts/` used above the fold, fetched early |
 | `[other_site]` | optional link at the end of the page list: `label` and `url` |
 | `[[pages]]` | the pages, in order: `file` (matches `content/<file>.md`) and `label`. The first must be `index` |
@@ -108,6 +108,15 @@ The `feed` button is hidden unless you set one of these:
   overriding them under `html[data-theme="light"]`.
 - **Changing fonts:** put the `.woff2` files in `static/fonts/`, update the `@font-face` rules at the
   top of `style.css`, and update `preload_fonts` in `site.toml`. Keep each font's licence file beside it.
+  The bundled IM Fell English files are subset to ASCII plus a few punctuation marks (the font is only
+  used in the top bar), which makes them about a third smaller; characters outside that set fall back to
+  the next font in `--display`. To subset a font yourself:
+
+  ```sh
+  pip install fonttools brotli
+  pyftsubset font.woff2 --unicodes="U+0020-007E,U+00B7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2026" \
+    --layout-features='kern,liga' --no-hinting --desubroutinize --flavor=woff2 --output-file=static/fonts/font.woff2
+  ```
 - **Markup:** the page skeleton is the `TEMPLATE` string at the top of `build.py`.
 - **Behaviour:** `static/site.js` holds the theme toggle, the section highlight, the springy side
   lists and the page fade. Delete the file (and its `<script>` tag in the template) if you want a
@@ -126,9 +135,13 @@ Clean URLs use absolute paths (`/notes`), so use them only when the site is serv
 its own domain or subdomain. The default `notes.html` links are relative and work anywhere,
 including in a subfolder.
 
-The phone fallback (and `"images"` mode) needs the PDF in `static/` and a renderer: `pymupdf` is in `requirements.txt`, so `pip install -r requirements.txt` is enough (poppler's
-`pdftoppm` is used instead if it is installed). If the PDF or a renderer is missing, the build keeps only the
-browser's viewer (and prints a warning), which does not work on most phones.
+The preview images (`"images"` mode, and the phone fallback in `"viewer"` mode) need the PDF in `static/`, a
+renderer and Pillow: `pymupdf` and `pillow` are in `requirements.txt`, so `pip install -r requirements.txt` is
+enough (poppler's `pdftoppm` is used instead of pymupdf if it is installed). Each page is written to
+`public/preview/` as WebP files of several widths, and the page's `srcset` lets each device download only
+the size it needs. Without Pillow the build copies one full-size PNG instead (and prints a warning). If the
+PDF or a renderer is missing, the build keeps only the browser's viewer (and prints a warning), which does
+not work on most phones.
 
 ## Deploying
 
@@ -165,7 +178,7 @@ Run the build and upload `public/`.
 ### Response headers
 
 `static/_headers` sets a few conservative headers: no referrer, no MIME sniffing, framing only by the
-same origin (this keeps the PDF preview working), and long caching for fonts. It is only used by
+same origin (this keeps the `"viewer"` PDF preview working), and long caching for fonts. It is only used by
 hosts that understand the `_headers` format. Equivalent settings can be made in any web server.
 
 ## Tests and CI
@@ -191,8 +204,11 @@ bounce on the lists, and the fade when leaving a page.
 
 - Everything is progressive: without JavaScript you lose the toggle, highlights and bounce, not content.
 - Visitors with "reduce motion" enabled get no fades or bounce.
-- With `pdf_preview = "viewer"`, screens up to 64rem wide get the page images (tap one to open the PDF) and wider
-  screens get the browser's viewer. Keep the `download` link above it as a fallback.
+- With `pdf_preview = "images"` (the default) every screen gets the page images; tap one to open the PDF. With
+  `"viewer"`, screens up to 64rem wide get the images and wider screens get the browser's viewer, which
+  keeps the page out of the back/forward cache. Keep the `download` link above the preview as a fallback.
+- The side-list links fade with `opacity` rather than `color`, because browsers can animate opacity on the
+  compositor and not colour, which avoids a "non-composited animation" warning in speed tests.
 
 ## Privacy
 
@@ -208,7 +224,7 @@ with `noopener noreferrer`.
   `--clean-urls`.
 - **The resume preview is blank (especially on a phone):** check that
   `static/resume.pdf` exists and the Markdown refers to it by that file name, and look for a
-  `no PDF renderer found` line in the build output.
+  `no PDF renderer found` (or `Pillow is not installed`) line in the build output.
 - **Fonts show in a fallback face:** the files in `static/fonts/` must match the names in
   `style.css` and `preload_fonts`.
 
