@@ -9,7 +9,7 @@ and no third-party requests.
 - Pages written in Markdown, built to static HTML by `build.py`
 - Dark and light themes with a toggle (the choice stays in the visitor's browser)
 - Every section collapses, and a floating list on the left tracks where you are on the page
-- A second floating list on the right for the site's pages, plus an optional link to another site
+- A second floating list on the right for the site's pages, plus optional links to your other sites (links between your own sites open in the same tab)
 - On phones and narrow windows both lists become slim rows pinned under the top bar, so they stay
   reachable while you scroll; swipe a row sideways to see the rest, and the row follows your reading.
   They slide up out of the way while you scroll down and slide back as soon as you scroll up
@@ -32,21 +32,47 @@ Edit `site.toml` and the files in `content/`, rebuild, and refresh. Preview over
 than by opening the HTML files directly: browsers treat `file://` pages as separate sites, so page
 changes can flash and caching does not work.
 
-## Project layout
+## How it is organised
 
 ```
-site.toml          settings (name, address, pages, feed, ...)
-content/           your pages, in Markdown (index.md is the home page)
-static/            copied as-is into the site
-  style.css        all styling (copied into each page by the build)
-  site.js          optional JavaScript
-  resume.pdf       placeholder document; replace it
-  fonts/           bundled fonts, with their licences
-  _headers         response headers for Cloudflare Pages and Netlify
-build.py           the builder
-tests/             unit tests for the builder
-public/            generated output (git-ignored)
+content/          pages, one Markdown file each (index.md is the home page)
+static/           copied as-is: style.css, site.js, fonts/, resume.pdf, _headers
+templates/        page.html, the page skeleton
+sitebuilder/      the builder, a Python package:
+  settings.py     reads site.toml
+  markup.py       small HTML helpers
+  previews.py     images of PDF pages
+  feeds.py        the Atom feed
+  site.py         builds every page
+  server.py       local preview server
+  template.py     loads the page skeleton
+  paths.py        where the folders are
+build.py          command line entry point
+site.toml         settings (name, address, pages, feed, other sites, ...)
+tests/            builder tests
+public/           generated output (git-ignored)
 ```
+
+## Maintaining
+
+- Page text lives in `content/`, settings in `site.toml`; neither needs code changes.
+- A change to how pages are built goes in the matching file in `sitebuilder/`, with a test in `tests/`.
+- The page markup is `templates/page.html`; the look is `static/style.css`; the behaviour is `static/site.js`.
+- If you run several sites from this template, copy a change to `static/style.css` or `static/site.js` to each.
+
+Before committing, install the tools once with `pip install -r requirements-dev.txt` (Node is needed for `npx`), then run:
+
+```sh
+black .
+ruff check .
+npx --yes eslint@9.17.0 .
+python3 -m unittest discover -s tests
+npx --yes prettier@3.3.3 --write "static/**/*.{js,css,html}"
+```
+
+Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on every push.
+
+Settings for the Python tools live in `ruff.toml` (black's default line length of 88 needs none). The repository deliberately has no `pyproject.toml`: some hosts see one and try to install the folder as a Python package, which fails.
 
 ## Configuration
 
@@ -64,7 +90,7 @@ Everything lives in `site.toml`. Anything you leave out keeps its default.
 | `inline_css` | copy `style.css` into every page (fewer requests, no unstyled flash) |
 | `pdf_preview` | `"images"` (page images everywhere: WebP files in several sizes, lazy-loaded) or `"viewer"` (browser's PDF viewer on desktop, page images on narrow screens). The embedded viewer is a plugin, which stops browsers from using their back/forward cache, so `"images"` is the default |
 | `preload_fonts` | font files in `static/fonts/` used above the fold, fetched early |
-| `[other_site]` | optional link at the end of the page list: `label` and `url` |
+| `[[other_sites]]` | links at the end of the page list, one table each, in order: `label` and `url`. Links to these sites (and to `url`) open in the same tab |
 | `[[pages]]` | the pages, in order: `file` (matches `content/<file>.md`) and `label`. The first must be `index` |
 
 ## Writing content
@@ -79,7 +105,7 @@ Pages are ordinary Markdown with a few conventions the theme builds on:
 | `---` | a horizontal rule; it also ends every open section |
 | `> text` | a blockquote with a bar down the side |
 | `![label](file.pdf)` | a collapsible preview of `static/file.pdf` |
-| `[text](https://...)` | a link that opens in a new tab (same for links to PDFs) |
+| `[text](https://...)` | a link that opens in a new tab (same for links to PDFs); links to your own sites (`url` and `[[other_sites]]`) stay in the tab |
 | `[text](other.html)` | a link to another page of the site |
 
 Tables, fenced code blocks and ordered or unordered lists work as usual. Links to other pages are
@@ -117,7 +143,7 @@ The `feed` button is hidden unless you set one of these:
   pyftsubset font.woff2 --unicodes="U+0020-007E,U+00B7,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2026" \
     --layout-features='kern,liga' --no-hinting --desubroutinize --flavor=woff2 --output-file=static/fonts/font.woff2
   ```
-- **Markup:** the page skeleton is the `TEMPLATE` string at the top of `build.py`.
+- **Markup:** the page skeleton is `templates/page.html`.
 - **Behaviour:** `static/site.js` holds the theme toggle, the section highlight, the springy side
   lists and the page fade. Delete the file (and its `<script>` tag in the template) if you want a
   JavaScript-free site; everything else keeps working.
@@ -188,12 +214,13 @@ python3 -m unittest discover -s tests -v
 ```
 
 The tests build small throwaway sites and check the builder's output (links, sections, clean URLs,
-feed, configuration errors). `.github/workflows/ci.yml` runs them and a full build on every push.
-`static/site.js` has no automated tests; try it in a browser after changing it.
+feed, configuration errors). `.github/workflows/ci.yml` runs black, ruff, the tests, eslint, Prettier
+and a full build on every push. `static/site.js` has no automated tests; try it in a browser after
+changing it.
 
 ## How it works
 
-`build.py` reads `site.toml`, converts each Markdown file with
+`build.py` calls the `sitebuilder/` package, which reads `site.toml`, converts each Markdown file with
 [Python-Markdown](https://python-markdown.github.io/), wraps headings in `<details>` elements so they
 collapse, builds the left-hand list from the headings, fills the template, and copies `static/`
 alongside the pages. Collapsing uses native `<details>`, so it needs no script. The script adds

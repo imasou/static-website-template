@@ -1,4 +1,5 @@
 """Tests for build.py. Run with:  python3 -m unittest discover -s tests -v"""
+
 import contextlib
 import io
 import pathlib
@@ -8,13 +9,18 @@ import unittest
 import xml.dom.minidom
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-import build  # noqa: E402
+# noqa: E402
+import build
+
+# noqa: E402
+from sitebuilder import markup
 
 INDEX_MD = """# home
 
 > tagline
 
-Hello [other site](https://example.org), [notes](notes.html) and [mail](mailto:a@example.org).
+Hello [other site](https://example.org), [notes](notes.html) and
+[mail](mailto:a@example.org).
 
 ---
 
@@ -86,12 +92,24 @@ def build_site(root: pathlib.Path, **kwargs) -> build.Site:
 
 
 class HelperTests(unittest.TestCase):
+    def test_own_sites_stay_in_the_same_tab(self):
+        src = '<a href="https://blog.me.test/x">b</a><a href="https://e.org">e</a>'
+        out = markup.external_links(src, ("https://blog.me.test/",))
+        self.assertIn('<a href="https://blog.me.test/x">b</a>', out)
+        self.assertIn('<a href="https://e.org" target="_blank"', out)
+
     def test_external_links(self):
-        src = ('<a href="https://example.org">x</a> <a href="notes.html">y</a> '
-               '<a href="mailto:a@b.c">z</a> <a href="resume.pdf">p</a> '
-               '<a class="ext" href="http://e.org">c</a> <a href="https://e.org" target="_self">t</a>')
-        out = build.external_links(src)
-        self.assertIn('<a href="https://example.org" target="_blank" rel="noopener noreferrer">', out)
+        src = (
+            '<a href="https://example.org">x</a> <a href="notes.html">y</a> '
+            '<a href="mailto:a@b.c">z</a> <a href="resume.pdf">p</a> '
+            '<a class="ext" href="http://e.org">c</a> <a '
+            'href="https://e.org" target="_self">t</a>'
+        )
+        out = markup.external_links(src)
+        self.assertIn(
+            '<a href="https://example.org" target="_blank" rel="noopener noreferrer">',
+            out,
+        )
         self.assertIn('<a href="resume.pdf" target="_blank"', out)
         self.assertIn('<a class="ext" href="http://e.org" target="_blank"', out)
         self.assertIn('<a href="notes.html">', out)
@@ -99,9 +117,12 @@ class HelperTests(unittest.TestCase):
         self.assertIn('<a href="https://e.org" target="_self">', out)
 
     def test_collapsible_balanced_and_nested(self):
-        body = ('<h1 id="a">A</h1><p>x</p><h2 id="b">B</h2><p>y</p><h3 id="c">C</h3><p>z</p>'
-                '<hr /><h2 id="d">D</h2><p>w</p>')
-        out = build.collapsible(body)
+        body = (
+            '<h1 id="a">A</h1><p>x</p><h2 id="b">B</h2><p>y</p><h3 '
+            'id="c">C</h3><p>z</p>'
+            '<hr /><h2 id="d">D</h2><p>w</p>'
+        )
+        out = markup.collapsible(body)
         self.assertEqual(out.count("<details"), out.count("</details>"))
         self.assertEqual(out.count("<details"), 4)
         # the rule sits outside every section
@@ -109,13 +130,27 @@ class HelperTests(unittest.TestCase):
         self.assertIn('<summary><h2 id="b">B</h2></summary>', out)
 
     def test_collapsible_without_headings(self):
-        self.assertEqual(build.collapsible("<p>plain</p>"), "<p>plain</p>")
+        self.assertEqual(markup.collapsible("<p>plain</p>"), "<p>plain</p>")
 
     def test_flatten_levels(self):
-        tree = [{"level": 1, "name": "a", "id": "a", "children": [
-            {"level": 2, "name": "b", "id": "b", "children": [
-                {"level": 3, "name": "c", "id": "c", "children": []}]}]}]
-        self.assertEqual([t["name"] for t in build.flatten(tree)], ["a", "b"])
+        tree = [
+            {
+                "level": 1,
+                "name": "a",
+                "id": "a",
+                "children": [
+                    {
+                        "level": 2,
+                        "name": "b",
+                        "id": "b",
+                        "children": [
+                            {"level": 3, "name": "c", "id": "c", "children": []}
+                        ],
+                    }
+                ],
+            }
+        ]
+        self.assertEqual([t["name"] for t in markup.flatten(tree)], ["a", "b"])
 
 
 class ConfigTests(unittest.TestCase):
@@ -143,7 +178,9 @@ class ConfigTests(unittest.TestCase):
             build.Config.load(self.root / "site.toml")
 
     def test_bad_pdf_preview_rejected(self):
-        (self.root / "site.toml").write_text('pdf_preview = "nope"\n[[pages]]\nfile = "index"\n')
+        (self.root / "site.toml").write_text(
+            'pdf_preview = "nope"\n[[pages]]\nfile = "index"\n'
+        )
         with self.assertRaises(SystemExit):
             build.Config.load(self.root / "site.toml")
 
@@ -164,12 +201,16 @@ class BuildTests(unittest.TestCase):
         site = build_site(self.root)
         index = self.read(site, "index.html")
         self.assertTrue((site.out / "notes.html").exists())
-        self.assertTrue((site.out / "site.js").exists())      # static/ is copied
+        # static/ is copied
+        self.assertTrue((site.out / "site.js").exists())
         self.assertIn("<title>Test Site</title>", index)
-        self.assertIn("A &lt;test&gt; description", index)    # escaped
-        self.assertIn('<style>body{margin:0}</style>', index)  # inline css
+        # escaped
+        self.assertIn("A &lt;test&gt; description", index)
+        # Inline css
+        self.assertIn("<style>body{margin:0}</style>", index)
         self.assertIn('<a class="name" href="index.html">example.test</a>', index)
-        self.assertIn('href="#one"', index)                    # section list built from headings
+        # Section list built from headings
+        self.assertIn('href="#one"', index)
         self.assertIn('<a href="notes.html">notes</a>', index)
         self.assertIn('<a href="index.html" aria-current="page">home</a>', index)
         self.assertIn('<link rel="prefetch" href="notes.html">', index)
@@ -185,7 +226,10 @@ class BuildTests(unittest.TestCase):
     def test_links_in_content(self):
         make_project(self.root)
         index = self.read(build_site(self.root), "index.html")
-        self.assertIn('href="https://example.org" target="_blank" rel="noopener noreferrer"', index)
+        self.assertIn(
+            'href="https://example.org" target="_blank" rel="noopener noreferrer"',
+            index,
+        )
         self.assertIn('<a href="notes.html">notes</a>', index)
         self.assertNotIn('mailto:a@example.org" target', index)
 
@@ -197,8 +241,11 @@ class BuildTests(unittest.TestCase):
 
     def test_pdf_preview_is_responsive_webp(self):
         try:
-            import fitz  # pymupdf
-            import PIL   # noqa: F401
+            # pymupdf
+            import fitz
+
+            # noqa: F401
+            import PIL  # noqa: F401
         except ImportError:
             self.skipTest("pymupdf and Pillow are needed to render a real PDF")
         make_project(self.root)
@@ -213,12 +260,19 @@ class BuildTests(unittest.TestCase):
         self.assertIn('sizes="calc(100vw - 3rem)"', index)
         self.assertEqual(index.count("<img"), 1)
         for f in files:
-            self.assertIn(f"preview/{f} ", index + " ")   # every file is listed in the srcset
+            self.assertIn(
+                f"preview/{f} ",
+                index + " ",
+                # Every file is listed in the srcset
+            )
 
     def test_images_mode_uses_files_and_no_plugin(self):
         try:
-            import fitz  # pymupdf
-            import PIL   # noqa: F401
+            # pymupdf
+            import fitz
+
+            # noqa: F401
+            import PIL  # noqa: F401
         except ImportError:
             self.skipTest("pymupdf and Pillow are needed to render a real PDF")
         make_project(self.root, extra='pdf_preview = "images"')
@@ -227,8 +281,10 @@ class BuildTests(unittest.TestCase):
         doc.save(self.root / "static" / "resume.pdf")
         site = build_site(self.root)
         index = self.read(site, "index.html")
-        self.assertNotIn("<object", index)       # a PDF plugin blocks the back/forward cache
-        self.assertNotIn("data:image", index)    # images are files, not inlined
+        # A PDF plugin blocks the back/forward cache
+        self.assertNotIn("<object", index)
+        # Images are files, not inlined
+        self.assertNotIn("data:image", index)
         self.assertIn("srcset=", index)
         self.assertTrue(list((site.out / "preview").glob("*.webp")))
 
@@ -236,18 +292,30 @@ class BuildTests(unittest.TestCase):
         make_project(self.root)
         index = self.read(build_site(self.root, clean_urls=True), "index.html")
         self.assertIn('<a class="name" href="/">', index)
-        self.assertIn('<a href="/notes" aria-current="page">notes</a>'.replace(' aria-current="page"', ""), index)
-        self.assertIn("<a href=\"/notes\">notes</a> and", index)   # link written as notes.html in the Markdown
+        self.assertIn(
+            '<a href="/notes" aria-current="page">notes</a>'.replace(
+                ' aria-current="page"', ""
+            ),
+            index,
+        )
+        self.assertIn(
+            '<a href="/notes">notes</a> and',
+            index,
+            # Link written as notes.html in the Markdown
+        )
         self.assertNotIn("notes.html", index)
-        self.assertIn('href="https://example.org"', index)         # other sites untouched
+        # Other sites untouched
+        self.assertIn('href="https://example.org"', index)
 
     def test_other_site_link(self):
         make_project(self.root)
         (self.root / "site.toml").write_text(
-            'name = "T"\n[other_site]\nlabel = "blog"\nurl = "https://blog.example.test"\n'
-            '[[pages]]\nfile = "index"\n[[pages]]\nfile = "notes"\n')
+            'name = "T"\n[[other_sites]]\nlabel = "blog"\nurl = '
+            '"https://blog.example.test"\n'
+            '[[pages]]\nfile = "index"\n[[pages]]\nfile = "notes"\n'
+        )
         index = self.read(build_site(self.root), "index.html")
-        self.assertIn('<a class="ext" href="https://blog.example.test" target="_blank"', index)
+        self.assertIn('<a class="ext" href="https://blog.example.test">', index)
 
     def test_feed_hidden_by_default_and_external(self):
         make_project(self.root)
@@ -255,18 +323,32 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("Atom feed", index)
         self.assertNotIn("atom+xml", index)
         (self.root / "site.toml").write_text(
-            'feed_url = "https://blog.example.test/atom.xml"\n[[pages]]\nfile = "index"\n[[pages]]\nfile = "notes"\n')
+            (
+                "feed_url = "
+                '"https://blog.example.test/atom.xml"\n[[pages]]\nfile '
+                '= "index"\n[[pages]]\nfile = "notes"\n'
+            )
+        )
         index = self.read(build_site(self.root), "index.html")
-        self.assertIn('href="https://blog.example.test/atom.xml" title="Atom feed"', index)
+        self.assertIn(
+            'href="https://blog.example.test/atom.xml" title="Atom feed"', index
+        )
         self.assertIn('rel="alternate" type="application/atom+xml"', index)
 
     def test_local_feed(self):
         make_project(self.root, extra='feed_page = "notes"')
         site = build_site(self.root, clean_urls=True)
         doc = xml.dom.minidom.parseString(self.read(site, "atom.xml"))
-        titles = [e.getElementsByTagName("title")[0].firstChild.data for e in doc.getElementsByTagName("entry")]
-        self.assertEqual(titles, ["second post", "first post"])    # newest first
-        links = [e.getElementsByTagName("link")[0].getAttribute("href") for e in doc.getElementsByTagName("entry")]
+        titles = [
+            e.getElementsByTagName("title")[0].firstChild.data
+            for e in doc.getElementsByTagName("entry")
+        ]
+        # Newest first
+        self.assertEqual(titles, ["second post", "first post"])
+        links = [
+            e.getElementsByTagName("link")[0].getAttribute("href")
+            for e in doc.getElementsByTagName("entry")
+        ]
         self.assertEqual(links[0], "https://example.test/notes#second-post")
         self.assertIn('href="atom.xml"', self.read(site, "index.html"))
 

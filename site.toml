@@ -19,11 +19,18 @@ preload_fonts = [             # fonts in static/fonts/ that are used above the f
   "jetbrains-mono-latin-700-normal.woff2",   # headings are bold and above the fold
 ]
 
-# Optional extra link at the end of the page list, for another site of yours.
-# Delete this table to remove it.
-[other_site]
+# Optional extra links at the end of the page list, for other sites of yours.
+# One [[other_sites]] table per link, shown in this order. Links to a site that
+# is listed here (or whose address starts with `url`) open in the same tab, so
+# moving between your own sites does not pile up tabs. Delete these tables to
+# remove them.
+[[other_sites]]
 label = "blog"
-url = "https://blog.example.com"
+url = "https://blog.example.com/"
+
+[[other_sites]]
+label = "projects"
+url = "https://projects.example.com/"
 
 # Pages: each needs content/<file>.md. The first entry must be "index" (the home page).
 [[pages]]
