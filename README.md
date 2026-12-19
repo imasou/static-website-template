@@ -86,6 +86,7 @@ Everything lives in `site.toml`. Anything you leave out keeps its default.
 | `status` | text beside the address, followed by the build month and year |
 | `url` | public address of the site; only used by the local feed |
 | `feed_url` | where the `feed` button points, e.g. another site's feed. Empty hides it |
+| `source_url` | link to the site's source, shown as a GitHub icon in the footer at the bottom left of every page; empty hides it |
 | `feed_page` | build a local `atom.xml` from this page in `content/` (see "Feed") |
 | `inline_css` | copy `style.css` into every page (fewer requests, no unstyled flash) |
 | `pdf_preview` | `"images"` (page images everywhere: WebP files in several sizes, lazy-loaded) or `"viewer"` (browser's PDF viewer on desktop, page images on narrow screens). The embedded viewer is a plugin, which stops browsers from using their back/forward cache, so `"images"` is the default |

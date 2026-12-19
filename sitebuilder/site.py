@@ -16,6 +16,7 @@ from .markup import flatten
 from .paths import ROOT
 from .previews import PreviewMixin
 from .settings import Config
+from .template import SOURCE_ICON
 from .template import TEMPLATE
 from .template import THEME_SNIPPET
 
@@ -109,6 +110,14 @@ class Site(PreviewMixin, FeedMixin):
         sections = "\n".join(
             f'      <a href="#{t["id"]}">{html.escape(t["name"])}</a>' for t in tokens
         )
+        footer = (
+            '<footer class="foot">\n'
+            f'  <a class="source" href="{html.escape(cfg.source_url)}" rel="noopener" '
+            f'aria-label="source" title="source">{SOURCE_ICON}</a>\n'
+            "</footer>\n"
+            if cfg.source_url
+            else ""
+        )
         page = TEMPLATE.format(
             title=html.escape(cfg.name if stem == "index" else f"{h1} - {cfg.name}"),
             description=(
@@ -140,6 +149,7 @@ class Site(PreviewMixin, FeedMixin):
             status=html.escape(cfg.status),
             updated=datetime.date.today().strftime("%B %Y").lower(),
             feed_button=feed_button,
+            footer=footer,
             sections=sections,
             body=body,
             pages=self._page_list(stem),

@@ -23,6 +23,7 @@ class Config:
     url: str = "https://example.com/"
     feed_url: str = ""
     feed_page: str = ""
+    source_url: str = ""
     inline_css: bool = True
     pdf_preview: str = "viewer"
     preload_fonts: list[str] = field(default_factory=list)
@@ -37,6 +38,7 @@ class Config:
         "url",
         "feed_url",
         "feed_page",
+        "source_url",
         "inline_css",
         "pdf_preview",
         "preload_fonts",

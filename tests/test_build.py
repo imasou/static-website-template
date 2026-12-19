@@ -223,6 +223,19 @@ class BuildTests(unittest.TestCase):
         self.assertIn("<title>notes - Test Site</title>", notes)
         self.assertIn('<a href="notes.html" aria-current="page">notes</a>', notes)
 
+    def test_source_link_only_when_set(self):
+        make_project(self.root)
+        site = build_site(self.root)
+        self.assertNotIn('class="source"', self.read(site, "index.html"))
+        make_project_again = tempfile.TemporaryDirectory()
+        root = pathlib.Path(make_project_again.name)
+        make_project(root, 'source_url = "https://github.com/a/b"')
+        site = build_site(root)
+        page = self.read(site, "index.html")
+        self.assertIn('class="source"', page)
+        self.assertIn("https://github.com/a/b", page)
+        make_project_again.cleanup()
+
     def test_links_in_content(self):
         make_project(self.root)
         index = self.read(build_site(self.root), "index.html")
