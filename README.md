@@ -258,7 +258,7 @@ with `noopener noreferrer`.
 
 ## Licences and credits
 
-- Add a `LICENSE` file to state the terms for the code and content in your copy of this repository.
+- This project is under the [MIT License](LICENSE), except for the fonts below.
 - Fonts in `static/fonts/` are [IM Fell English](https://fonts.google.com/specimen/IM+Fell+English)
   and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1.
   Their licence texts sit beside the font files and must stay with them.
