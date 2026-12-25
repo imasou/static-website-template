@@ -106,9 +106,10 @@ class Site(PreviewMixin, FeedMixin):
             self.expand_pdfs(md.convert(src.read_text(encoding="utf-8")))
         )
         tokens = list(flatten(md.toc_tokens))
-        h1 = next((t["name"] for t in tokens if t["level"] == 1), stem)
+        # toc names come with & and < already escaped
+        h1 = next((html.unescape(t["name"]) for t in tokens if t["level"] == 1), stem)
         sections = "\n".join(
-            f'      <a href="#{t["id"]}">{html.escape(t["name"])}</a>' for t in tokens
+            f'      <a href="#{t["id"]}">{html.escape(html.unescape(t["name"]))}</a>' for t in tokens
         )
         footer = (
             '<footer class="foot">\n'
