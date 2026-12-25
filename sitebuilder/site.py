@@ -109,7 +109,8 @@ class Site(PreviewMixin, FeedMixin):
         # toc names come with & and < already escaped
         h1 = next((html.unescape(t["name"]) for t in tokens if t["level"] == 1), stem)
         sections = "\n".join(
-            f'      <a href="#{t["id"]}">{html.escape(html.unescape(t["name"]))}</a>' for t in tokens
+            f'      <a href="#{t["id"]}">{html.escape(html.unescape(t["name"]))}</a>'
+            for t in tokens
         )
         footer = (
             '<footer class="foot">\n'
