@@ -236,6 +236,16 @@ class BuildTests(unittest.TestCase):
         self.assertIn("https://github.com/a/b", page)
         make_project_again.cleanup()
 
+    def test_heading_characters_are_escaped_once(self):
+        make_project(self.root)
+        notes = self.root / "content" / "notes.md"
+        notes.write_text("# Q & A\n\n## `a < b` & c\n\ntext\n", encoding="utf-8")
+        page = self.read(build_site(self.root), "notes.html")
+        self.assertIn("<title>Q &amp; A - Test Site</title>", page)
+        self.assertIn('">a &lt; b &amp; c</a>', page)
+        self.assertNotIn("&amp;amp;", page)
+        self.assertNotIn("&amp;lt;", page)
+
     def test_links_in_content(self):
         make_project(self.root)
         index = self.read(build_site(self.root), "index.html")
