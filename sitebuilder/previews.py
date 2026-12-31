@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import glob
 import html
 import pathlib
 import re
@@ -19,6 +20,17 @@ PREVIEW_WIDTHS = (480, 720, 960)
 PREVIEW_QUALITY = 70
 
 
+def rendered(folder: pathlib.Path, stem: str) -> list[pathlib.Path]:
+    """The page images of one PDF, in page order: <stem>-<number>.png and no other."""
+    name = re.compile(re.escape(stem) + r"-(\d+)\.png")
+    found = [
+        (int(m.group(1)), path)
+        for path in folder.glob(f"{glob.escape(stem)}-*.png")
+        if (m := name.fullmatch(path.name))
+    ]
+    return [path for _, path in sorted(found)]
+
+
 class PreviewMixin:
     """Methods of Site: images of pdf pages shown inside a page."""
 
@@ -28,7 +40,7 @@ class PreviewMixin:
         renderer exists."""
         out = self.cache / "preview"
         out.mkdir(parents=True, exist_ok=True)
-        old = sorted(out.glob(f"{pdf.stem}-*.png"))
+        old = rendered(out, pdf.stem)
         if old and all(p.stat().st_mtime >= pdf.stat().st_mtime for p in old):
             return [p.name for p in old]
         for p in old:
@@ -52,7 +64,7 @@ class PreviewMixin:
                 return []
             for i, page in enumerate(fitz.open(pdf), 1):
                 page.get_pixmap(dpi=130).save(out / f"{pdf.stem}-{i}.png")
-        return [p.name for p in sorted(out.glob(f"{pdf.stem}-*.png"))]
+        return [p.name for p in rendered(out, pdf.stem)]
 
     def _preview_img(
         self,
@@ -132,7 +144,7 @@ class PreviewMixin:
         )
 
     def _phone_pages(self, pdf: pathlib.Path) -> list[str]:
-        """Page images for phones, which cannot show embedded PDFs."""
+        """The page images, or none if the PDF cannot be rendered."""
         try:
             return self._render_pdf(pdf) if pdf.exists() else []
         except Exception as exc:  # a bad PDF or renderer must not break the build
@@ -164,7 +176,7 @@ class PreviewMixin:
         """The collapsible preview of one PDF."""
         pdf = self.static / src
         wanted = self.cfg.pdf_preview == "images" and pdf.exists()
-        pages = self._render_pdf(pdf) if wanted else []
+        pages = self._phone_pages(pdf) if wanted else []
         if pages:
             # real image files keep the HTML small and load lazily
             sizes = "(max-width: 64rem) calc(100vw - 3rem), 36rem"

@@ -20,8 +20,6 @@ from sitebuilder.server import serve
 
 __all__ = ["Config", "Site", "main", "serve"]
 
-__all__ = ["Config", "Site", "main", "serve"]
-
 
 def main(argv: list[str] | None = None) -> None:
     """Run the command line."""

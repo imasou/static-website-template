@@ -10,6 +10,8 @@ import re
 from markdown.extensions.toc import slugify
 from urllib.parse import urljoin
 
+from .markup import absolute
+
 
 class FeedMixin:
     """Methods of Site: feed generation."""
@@ -25,7 +27,15 @@ class FeedMixin:
         base = self.cfg.url.rstrip("/") + "/"
         parts = re.split(r"^## (.+)$", src.read_text(encoding="utf-8"), flags=re.M)
         entries = []
-        for title, body in zip(parts[1::2], parts[2::2]):
+        taken: set[str] = set()
+        for title, body in zip(parts[1::2], parts[2::2], strict=False):
+            # numbered like the page's own ids, so that a repeated title stays apart
+            slug = first = slugify(title.strip(), "-")
+            number = 0
+            while slug in taken:
+                number += 1
+                slug = f"{first}_{number}"
+            taken.add(slug)
             m = re.search(r"^\*(\d{4}-\d{2}-\d{2})\*[ \t]*$", body, re.M)
             if not m:
                 continue
@@ -33,9 +43,7 @@ class FeedMixin:
             content = markdown.markdown(
                 body, extensions=["tables", "fenced_code", "sane_lists"]
             )
-            entries.append(
-                (m.group(1), title.strip(), slugify(title.strip(), "-"), content)
-            )
+            entries.append((m.group(1), title.strip(), slug, content))
         entries.sort(reverse=True)
         esc = functools.partial(html.escape, quote=True)
         updated = entries[0][0] if entries else datetime.date.today().isoformat()
@@ -57,7 +65,7 @@ class FeedMixin:
                 f'    <link href="{url}"/>',
                 f"    <id>{url}</id>",
                 f"    <updated>{date}T00:00:00Z</updated>",
-                f'    <content type="html">{esc(content)}</content>',
+                f'    <content type="html">{esc(absolute(content, url))}</content>',
                 "  </entry>",
             ]
         xml.append("</feed>")
