@@ -1,4 +1,4 @@
-target-version = "py39" # the builder runs on Python 3.9 and later
+target-version = "py310" # the builder runs on Python 3.10 and later
 line-length = 88
 
 [lint]

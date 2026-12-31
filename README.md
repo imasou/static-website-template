@@ -66,11 +66,14 @@ Before committing, install the tools once with `pip install -r requirements-dev.
 black .
 ruff check .
 npx --yes eslint@9.17.0 .
+npx --yes -p typescript@5.7.2 tsc -p .
 python3 -m unittest discover -s tests
 npx --yes prettier@3.3.3 --write "static/**/*.{js,css,html}"
 ```
 
-Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on every push.
+Python follows PEP 8 as formatted by `black`; JavaScript and CSS are formatted by Prettier. Keep functions under 60 lines and leave no linter warnings. CI runs the same checks on pull requests and on pushes to `main`.
+
+`static/site.js` stays plain JavaScript with no build step. It starts with `// @ts-check` and uses JSDoc types, which `tsc -p .` checks (see `tsconfig.json`).
 
 Settings for the Python tools live in `ruff.toml` (black's default line length of 88 needs none). The repository deliberately has no `pyproject.toml`: some hosts see one and try to install the folder as a Python package, which fails.
 
@@ -172,7 +175,7 @@ not work on most phones.
 
 ## Deploying
 
-The output is plain files in `public/`, so any static host works. The build runs in Python 3.9+
+The output is plain files in `public/`, so any static host works. The build runs in Python 3.10+
 (Python 3.11+ needs nothing extra; older versions install `tomli` from `requirements.txt`).
 
 ### Cloudflare Pages
@@ -207,6 +210,7 @@ Run the build and upload `public/`.
 `static/_headers` sets a few conservative headers: no referrer, no MIME sniffing, framing only by the
 same origin (this keeps the `"viewer"` PDF preview working), and long caching for fonts. It is only used by
 hosts that understand the `_headers` format. Equivalent settings can be made in any web server.
+It also sends a Content-Security-Policy in report-only mode: the browser console names anything the policy would block, and nothing is blocked. The theme script is allowed by its hash, which a test keeps current.
 
 ## Tests and CI
 
@@ -216,7 +220,7 @@ python3 -m unittest discover -s tests -v
 
 The tests build small throwaway sites and check the builder's output (links, sections, clean URLs,
 feed, configuration errors). `.github/workflows/ci.yml` runs black, ruff, the tests, eslint, Prettier
-and a full build on every push. `static/site.js` has no automated tests; try it in a browser after
+and a full build on pull requests and on pushes to `main`. `static/site.js` has no automated tests; try it in a browser after
 changing it.
 
 ## How it works

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import pathlib
+import html
 import re
+from urllib.parse import urljoin
 import struct
 from urllib.parse import urlsplit
 
@@ -73,3 +75,15 @@ def png_size(path: pathlib.Path) -> tuple[int, int]:
     with open(path, "rb") as f:
         head = f.read(24)
     return struct.unpack(">II", head[16:24])
+
+
+def absolute(fragment: str, page: str) -> str:
+    """Feed readers show posts away from the site, so make every link and image address
+    absolute."""
+    return re.sub(
+        r'\b(href|src)="([^"]*)"',
+        lambda m: (
+            f'{m.group(1)}="{html.escape(urljoin(page, html.unescape(m.group(2))))}"'
+        ),
+        fragment,
+    )

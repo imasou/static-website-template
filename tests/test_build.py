@@ -1,6 +1,8 @@
 """Tests for build.py. Run with:  python3 -m unittest discover -s tests -v"""
 
+import base64
 import contextlib
+import hashlib
 import io
 import pathlib
 import sys
@@ -14,6 +16,12 @@ import build
 
 # noqa: E402
 from sitebuilder import markup
+
+# noqa: E402
+from sitebuilder.previews import rendered
+
+# noqa: E402
+from sitebuilder.template import THEME_SNIPPET
 
 INDEX_MD = """# home
 
@@ -129,6 +137,12 @@ class HelperTests(unittest.TestCase):
         self.assertNotIn("<hr", out[: out.index("</details>\n<hr")])
         self.assertIn('<summary><h2 id="b">B</h2></summary>', out)
 
+    def test_policy_allows_the_theme_script(self):
+        digest = hashlib.sha256(THEME_SNIPPET.encode()).digest()
+        headers = pathlib.Path(__file__).resolve().parents[1] / "static" / "_headers"
+        allowed = f"'sha256-{base64.b64encode(digest).decode()}'"
+        self.assertIn(allowed, headers.read_text(encoding="utf-8"))
+
     def test_collapsible_without_headings(self):
         self.assertEqual(markup.collapsible("<p>plain</p>"), "<p>plain</p>")
 
@@ -176,6 +190,11 @@ class ConfigTests(unittest.TestCase):
         (self.root / "site.toml").write_text('[[pages]]\nfile = "about"\n')
         with self.assertRaises(SystemExit):
             build.Config.load(self.root / "site.toml")
+
+    def test_pdf_preview_defaults_to_images(self):
+        (self.root / "site.toml").unlink()
+        cfg = build.Config.load(self.root / "site.toml")
+        self.assertEqual(cfg.pdf_preview, "images")
 
     def test_bad_pdf_preview_rejected(self):
         (self.root / "site.toml").write_text(
@@ -246,6 +265,26 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("&amp;amp;", page)
         self.assertNotIn("&amp;lt;", page)
 
+    def test_page_images_in_number_order(self):
+        for name in ("cv-1", "cv-2", "cv-10", "cv-long-1"):
+            (self.root / f"{name}.png").write_bytes(b"")
+        found = [p.stem for p in rendered(self.root, "cv")]
+        self.assertEqual(found, ["cv-1", "cv-2", "cv-10"])
+
+    def test_feed_repeated_titles_and_links(self):
+        make_project(self.root, extra='feed_page = "notes"')
+        post = "## same\n\n*2026-01-0{}*\n\n[up](#top) ![a](a.png)\n\n"
+        notes = self.root / "content" / "notes.md"
+        notes.write_text("# n\n\n" + post.format(1) + post.format(2), encoding="utf-8")
+        site = build_site(self.root)
+        feed = self.read(site, "atom.xml")
+        page = self.read(site, "notes.html")
+        for slug in ("same", "same_1"):
+            self.assertIn(f"<id>https://example.test/notes.html#{slug}</id>", feed)
+            self.assertIn(f'id="{slug}"', page)
+        self.assertIn("https://example.test/a.png", feed)
+        self.assertIn("https://example.test/notes.html#top", feed)
+
     def test_links_in_content(self):
         make_project(self.root)
         index = self.read(build_site(self.root), "index.html")
@@ -257,7 +296,7 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn('mailto:a@example.org" target', index)
 
     def test_pdf_viewer_embed(self):
-        make_project(self.root)
+        make_project(self.root, extra='pdf_preview = "viewer"')
         index = self.read(build_site(self.root), "index.html")
         self.assertIn('<details class="preview" open>', index)
         self.assertIn('<object data="resume.pdf#toolbar=0', index)
@@ -271,7 +310,7 @@ class BuildTests(unittest.TestCase):
             import PIL  # noqa: F401
         except ImportError:
             self.skipTest("pymupdf and Pillow are needed to render a real PDF")
-        make_project(self.root)
+        make_project(self.root, extra='pdf_preview = "viewer"')
         doc = fitz.open()
         doc.new_page(width=595, height=842).insert_text((72, 72), "hello")
         doc.save(self.root / "static" / "resume.pdf")
