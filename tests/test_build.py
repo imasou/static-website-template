@@ -298,7 +298,7 @@ class BuildTests(unittest.TestCase):
     def test_pdf_viewer_embed(self):
         make_project(self.root, extra='pdf_preview = "viewer"')
         index = self.read(build_site(self.root), "index.html")
-        self.assertIn('<details class="preview" open>', index)
+        self.assertIn('<details class="preview">', index)
         self.assertIn('<object data="resume.pdf#toolbar=0', index)
 
     def test_pdf_preview_is_responsive_webp(self):
