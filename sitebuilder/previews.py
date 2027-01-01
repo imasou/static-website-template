@@ -185,7 +185,7 @@ class PreviewMixin:
         else:
             inner = self._viewer(label, src, pdf)
         return (
-            f'<details class="preview" open>\n<summary>{html.escape(label)}</summary>\n'
+            f'<details class="preview">\n<summary>{html.escape(label)}</summary>\n'
             f"{inner}\n</details>"
         )
 
