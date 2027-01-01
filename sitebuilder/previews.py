@@ -179,7 +179,7 @@ class PreviewMixin:
         pages = self._phone_pages(pdf) if wanted else []
         if pages:
             # real image files keep the HTML small and load lazily
-            sizes = "(max-width: 64rem) calc(100vw - 3rem), 67vw"
+            sizes = "(max-width: 64rem) calc(100vw - 3rem), 36rem"
             images = self._page_images(src, pdf, pages, sizes=sizes)
             inner = f'<div class="pdf">\n{images}\n</div>'
         else:
