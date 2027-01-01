@@ -48,7 +48,7 @@ class PreviewMixin:
         exe = shutil.which("pdftoppm")
         if exe:
             subprocess.run(
-                [exe, "-png", "-r", "130", str(pdf), str(out / pdf.stem)], check=True
+                [exe, "-png", "-r", "180", str(pdf), str(out / pdf.stem)], check=True
             )
         else:
             try:
@@ -63,7 +63,7 @@ class PreviewMixin:
                 )
                 return []
             for i, page in enumerate(fitz.open(pdf), 1):
-                page.get_pixmap(dpi=130).save(out / f"{pdf.stem}-{i}.png")
+                page.get_pixmap(dpi=180).save(out / f"{pdf.stem}-{i}.png")
         return [p.name for p in rendered(out, pdf.stem)]
 
     def _preview_img(
@@ -179,7 +179,7 @@ class PreviewMixin:
         pages = self._phone_pages(pdf) if wanted else []
         if pages:
             # real image files keep the HTML small and load lazily
-            sizes = "(max-width: 64rem) calc(100vw - 3rem), 36rem"
+            sizes = "(max-width: 64rem) calc(100vw - 3rem), 46rem"
             images = self._page_images(src, pdf, pages, sizes=sizes)
             inner = f'<div class="pdf">\n{images}\n</div>'
         else:
